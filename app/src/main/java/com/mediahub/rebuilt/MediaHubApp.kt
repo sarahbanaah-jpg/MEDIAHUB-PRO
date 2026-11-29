@@ -8,6 +8,7 @@ import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import com.mediahub.rebuilt.updates.UpdateWorkScheduler
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MediaHubApp : Application() {
     override fun onCreate() {
@@ -15,6 +16,8 @@ class MediaHubApp : Application() {
         installCrashRecorder()
         createNotificationChannels()
         UpdateWorkScheduler.schedule(this)
+        // Subscribe this installation so announcements can arrive while the app is closed.
+        FirebaseMessaging.getInstance().subscribeToTopic(TOPIC_DEVELOPER_ANNOUNCEMENTS)
     }
 
     private fun installCrashRecorder() {
@@ -39,12 +42,18 @@ class MediaHubApp : Application() {
             val updates = NotificationChannel(CHANNEL_UPDATES, "Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "App update notifications"
             }
-            getSystemService(NotificationManager::class.java)?.createNotificationChannels(listOf(playback, updates))
+            val announcements = NotificationChannel(CHANNEL_ANNOUNCEMENTS, "Developer announcements", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Important announcements and beta-testing news from developer Grimy"
+                enableVibration(true)
+            }
+            getSystemService(NotificationManager::class.java)?.createNotificationChannels(listOf(playback, updates, announcements))
         }
     }
 
     companion object {
         const val CHANNEL_PLAYBACK = "mediahub_playback"
         const val CHANNEL_UPDATES = "mediahub_updates"
+        const val CHANNEL_ANNOUNCEMENTS = "mediahub_developer_announcements"
+        const val TOPIC_DEVELOPER_ANNOUNCEMENTS = "mediahub_developer_announcements"
     }
 }

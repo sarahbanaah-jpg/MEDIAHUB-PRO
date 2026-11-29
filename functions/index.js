@@ -155,3 +155,40 @@ exports.cleanupExpiredChatMessages = onSchedule("every 60 minutes", async () => 
   await Promise.all(mediaDeletes);
   await batch.commit();
 });
+
+
+/**
+ * Publish an announcement to every installation subscribed to the
+ * mediahub_developer_announcements topic. Only Firebase users with the
+ * server-managed custom claim { admin: true } may publish.
+ *
+ * Call with { title: string, body: string }. Never trust a client-supplied
+ * admin flag; the claim must be assigned through the Firebase Admin SDK.
+ */
+exports.publishDeveloperAnnouncement = onCall(
+  { timeoutSeconds: 30, memory: "256MiB" },
+  async (request) => {
+    if (!request.auth || request.auth.token.admin !== true) {
+      throw new HttpsError("permission-denied", "Only an authorized developer can publish announcements.");
+    }
+    const title = String(request.data?.title || "").trim();
+    const body = String(request.data?.body || "").trim();
+    if (!title || title.length > 100 || !body || body.length > 3000) {
+      throw new HttpsError("invalid-argument", "Provide a title (1–100 characters) and body (1–3,000 characters).");
+    }
+
+    const messageId = await admin.messaging().send({
+      topic: "mediahub_developer_announcements",
+      data: {
+        type: "developer_announcement",
+        title,
+        body
+      },
+      android: {
+        priority: "high",
+        ttl: 60 * 60 * 24 * 7 * 1000
+      }
+    });
+    return { success: true, messageId };
+  }
+);

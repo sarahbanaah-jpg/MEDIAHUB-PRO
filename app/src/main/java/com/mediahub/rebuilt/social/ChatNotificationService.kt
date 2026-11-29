@@ -37,6 +37,13 @@ class ChatNotificationService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        if (data["type"] == "developer_announcement") {
+            showDeveloperAnnouncement(
+                data["title"] ?: "MEDIAHUB-PRO developer announcement",
+                data["body"] ?: "A new announcement from developer Grimy is available."
+            )
+            return
+        }
         val chatId = data["chatId"] ?: return
         val senderId = data["senderId"] ?: return
         val senderName = data["senderName"] ?: "MEDIAHUB-PRO user"
@@ -99,6 +106,42 @@ class ChatNotificationService : FirebaseMessagingService() {
             .build()
 
         manager.notify(chatId.hashCode(), notification)
+    }
+
+    private fun showDeveloperAnnouncement(title: String, body: String) {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.getNotificationChannel(com.mediahub.rebuilt.MediaHubApp.CHANNEL_ANNOUNCEMENTS) == null
+        ) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    com.mediahub.rebuilt.MediaHubApp.CHANNEL_ANNOUNCEMENTS,
+                    "Developer announcements",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Important announcements and beta-testing news from developer Grimy"
+                    enableVibration(true)
+                }
+            )
+        }
+        val openIntent = Intent(this, com.mediahub.rebuilt.auth.LoginActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this, 8801, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(
+            this, com.mediahub.rebuilt.MediaHubApp.CHANNEL_ANNOUNCEMENTS
+        )
+            .setSmallIcon(com.mediahub.rebuilt.R.drawable.ic_mediahub)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        manager.notify(("developer_announcement_" + System.currentTimeMillis()).hashCode(), notification)
     }
 
     private fun ensureMessageChannel(manager: NotificationManager) {
