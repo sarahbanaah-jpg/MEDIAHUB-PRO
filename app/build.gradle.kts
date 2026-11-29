@@ -12,8 +12,8 @@ android {
         applicationId = "com.mediahub.rebuilt"
         minSdk = 26
         targetSdk = 34
-        versionCode = 123
-        versionName = "5.3.6"
+        versionCode = 124
+        versionName = "5.3.7"
     }
 
     compileOptions {
@@ -32,7 +32,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("/tmp/mediahub-release.jks")
+            storeFile = file(System.getenv("MEDIAHUB_KEYSTORE_PATH") ?: "/tmp/mediahub-release.jks")
             storePassword = System.getenv("MEDIAHUB_KEYSTORE_PASSWORD")
             keyAlias = "mediahub"
             keyPassword = System.getenv("MEDIAHUB_KEYSTORE_PASSWORD")
