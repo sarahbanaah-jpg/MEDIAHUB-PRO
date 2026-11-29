@@ -33,3 +33,9 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Upload debug APK for device testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEDIAHUB-PRO-5.3.7-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
