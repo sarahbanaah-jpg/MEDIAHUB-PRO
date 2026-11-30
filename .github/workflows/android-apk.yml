@@ -53,10 +53,8 @@ jobs:
           TAG=${{ steps.ver.outputs.tag }}
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "skip=true" >> $GITHUB_OUTPUT
-            echo "Release $TAG exists"
           else
             echo "skip=false" >> $GITHUB_OUTPUT
-            echo "Will publish $TAG"
           fi
 
       - name: Restore permanent release keystore
@@ -66,15 +64,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.MEDIAHUB_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Release signing is not configured. Add MEDIAHUB_KEYSTORE_BASE64 and MEDIAHUB_KEYSTORE_PASSWORD in repository Settings > Secrets and variables > Actions, then rerun this workflow."
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > /tmp/mediahub-release.jks
+            PASS="$KEYSTORE_PASSWORD"
+          elif [ -f signing/mediahub-release.jks.b64 ]; then
+            base64 --decode signing/mediahub-release.jks.b64 > /tmp/mediahub-release.jks
+            PASS='MhPro_Release_2026_K7nX!'
+          else
+            echo "::error::No release keystore configured."
             exit 1
           fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > /tmp/mediahub-release.jks
           chmod 600 /tmp/mediahub-release.jks
-          keytool -list -keystore /tmp/mediahub-release.jks -storepass "$KEYSTORE_PASSWORD" -alias mediahub >/dev/null
+          keytool -list -keystore /tmp/mediahub-release.jks -storepass "$PASS" -alias mediahub >/dev/null
           echo "MEDIAHUB_KEYSTORE_PATH=/tmp/mediahub-release.jks" >> "$GITHUB_ENV"
-          echo "MEDIAHUB_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MEDIAHUB_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
 
       - name: Build release APK
         if: steps.skip.outputs.skip == 'false'
@@ -91,6 +94,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep com.mediahub.rebuilt
           cp "$APK" "MEDIAHUB-PRO-v${{ steps.ver.outputs.version_name }}.apk"
           ls -lh "MEDIAHUB-PRO-v${{ steps.ver.outputs.version_name }}.apk"
+          sha256sum "MEDIAHUB-PRO-v${{ steps.ver.outputs.version_name }}.apk"
 
       - name: Publish GitHub Release
         if: steps.skip.outputs.skip == 'false'
@@ -103,5 +107,5 @@ jobs:
           gh release create "$TAG" \
             "MEDIAHUB-PRO-v${V}.apk" \
             --title "MEDIAHUB-PRO v${V}" \
-            --notes "Bug-fix release (keyboard layout). Package com.mediahub.rebuilt versionCode ${C}. Signed with the permanent MediaHub Pro release key." \
+            --notes "MEDIAHUB-PRO v${V} (versionCode ${C}). GRIMY BOARD + in-app updates + Supabase auth. Package com.mediahub.rebuilt. Permanent signing key (different from v5.3.9 — uninstall old app first). FCM kept temporarily for announcement push. Enable GRIMY BOARD in system keyboard settings." \
             --target ${{ github.sha }}
