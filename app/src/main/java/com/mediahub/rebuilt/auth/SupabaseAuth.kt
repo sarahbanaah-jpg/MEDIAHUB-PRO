@@ -44,7 +44,8 @@ object SupabaseAuth {
     fun signIn(context: Context, email: String, password: String, callback: (Result<Session>) -> Unit) {
         runAsync(callback) {
             val json = request("POST", "/auth/v1/token?grant_type=password",
-                JSONObject().put("email", email).put("password", password))
+                JSONObject().put("email", email).put("password", password)) as? JSONObject
+                ?: throw IOException("Invalid sign-in response.")
             val session = parseSession(json)
             save(context, session)
             session
@@ -56,7 +57,8 @@ object SupabaseAuth {
         runAsync(callback) {
             val body = JSONObject().put("email", email).put("password", password)
                 .put("data", JSONObject().put("display_name", displayName))
-            val json = request("POST", "/auth/v1/signup", body)
+            val json = request("POST", "/auth/v1/signup", body) as? JSONObject
+                ?: throw IOException("Invalid registration response.")
             val token = json.optString("access_token")
             if (token.isBlank()) {
                 SignUpResult(null, true)
@@ -115,7 +117,8 @@ object SupabaseAuth {
     private fun refreshIfNeeded(context: Context, session: Session): Session {
         if (session.expiresAt > System.currentTimeMillis() / 1000L + 90L) return session
         val json = request("POST", "/auth/v1/token?grant_type=refresh_token",
-            JSONObject().put("refresh_token", session.refreshToken))
+            JSONObject().put("refresh_token", session.refreshToken)) as? JSONObject
+            ?: throw IOException("Invalid session refresh response.")
         val fresh = parseSession(json)
         save(context, fresh)
         return fresh
