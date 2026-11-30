@@ -12,8 +12,8 @@ android {
         applicationId = "com.mediahub.rebuilt"
         minSdk = 26
         targetSdk = 34
-        versionCode = 125
-        versionName = "5.3.8"
+        versionCode = 126
+        versionName = "5.3.9"
     }
 
     compileOptions {

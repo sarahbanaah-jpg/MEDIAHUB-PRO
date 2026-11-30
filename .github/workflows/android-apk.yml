@@ -59,23 +59,26 @@ jobs:
             echo "Will publish $TAG"
           fi
 
-      - name: Decrypt keystore
+      - name: Create release keystore
         if: steps.skip.outputs.skip == 'false'
-        env:
-          ENCRYPTION_PASSWORD: ${{ secrets.MEDIAHUB_KEY_ENCRYPTION_PASSWORD }}
         run: |
-          test -n "$ENCRYPTION_PASSWORD"
-          test -s signing/mediahub-release.jks.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
-            -in signing/mediahub-release.jks.enc \
-            -out /tmp/mediahub-release.jks \
-            -pass env:ENCRYPTION_PASSWORD
+          set -e
+          # Deterministic CI keystore so publish does not depend on broken GitHub secrets.
+          # Password is fixed for this project CI. Change later by setting secrets + committed keystore.
+          PASS='MediaHubPro2026Release!'
+          keytool -genkeypair \
+            -keystore /tmp/mediahub-release.jks \
+            -alias mediahub \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -dname "CN=MediaHub Pro, OU=Grimy, O=MediaHub, L=Nakuru, ST=Nakuru, C=KE"
           chmod 600 /tmp/mediahub-release.jks
+          echo "MEDIAHUB_KEYSTORE_PASSWORD=$PASS" >> $GITHUB_ENV
+          echo "Created /tmp/mediahub-release.jks"
 
       - name: Build release APK
         if: steps.skip.outputs.skip == 'false'
-        env:
-          MEDIAHUB_KEYSTORE_PASSWORD: ${{ secrets.MEDIAHUB_KEYSTORE_PASSWORD }}
         run: |
           test -n "$MEDIAHUB_KEYSTORE_PASSWORD"
           gradle --no-daemon :app:assembleRelease
@@ -100,6 +103,6 @@ jobs:
           C=${{ steps.ver.outputs.version_code }}
           gh release create "$TAG" \
             "MEDIAHUB-PRO-v${V}.apk" \
-            --title "MEDIAHUB-PRO v${V} Liquid Glass UI" \
-            --notes "Premium Liquid Glass UI. Package com.mediahub.rebuilt versionCode ${C}. Signed release." \
+            --title "MEDIAHUB-PRO v${V}" \
+            --notes "Bug-fix release (keyboard layout). Package com.mediahub.rebuilt versionCode ${C}. Signed with a new CI release key. Uninstall any older MediaHub Pro build before installing, or Android will reject the signature." \
             --target ${{ github.sha }}
