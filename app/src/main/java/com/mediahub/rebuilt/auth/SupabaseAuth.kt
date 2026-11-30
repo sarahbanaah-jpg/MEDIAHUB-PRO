@@ -75,18 +75,20 @@ object SupabaseAuth {
         }
     }
 
-    fun currentSession(context: Context): Session? = try {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val id = p.getString("user_id", null) ?: return null
-        Session(
-            userId = id,
-            email = p.getString("email", "").orEmpty(),
-            displayName = p.getString("display_name", "").orEmpty(),
-            accessToken = decrypt(p.getString("access_token", null) ?: return null),
-            refreshToken = decrypt(p.getString("refresh_token", null) ?: return null),
-            expiresAt = p.getLong("expires_at", 0L)
-        )
-    } catch (_: Exception) { null }
+    fun currentSession(context: Context): Session? {
+        return try {
+            val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val id = p.getString("user_id", null) ?: return null
+            Session(
+                userId = id,
+                email = p.getString("email", "").orEmpty(),
+                displayName = p.getString("display_name", "").orEmpty(),
+                accessToken = decrypt(p.getString("access_token", null) ?: return null),
+                refreshToken = decrypt(p.getString("refresh_token", null) ?: return null),
+                expiresAt = p.getLong("expires_at", 0L)
+            )
+        } catch (_: Exception) { null }
+    }
 
     fun signOut(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
@@ -173,13 +175,6 @@ object SupabaseAuth {
             return if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
         } finally {
             connection.disconnect()
-        }
-    }
-
-    private fun runAsync(callback: (Result<Any>) -> Unit, block: () -> Any) {
-        executor.execute {
-            val result = runCatching(block)
-            main.post { @Suppress("UNCHECKED_CAST") callback(result as Result<Any>) }
         }
     }
 
