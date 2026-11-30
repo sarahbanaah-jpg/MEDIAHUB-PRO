@@ -32,10 +32,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 
-/**
- * GRIMY BOARD — height wraps keys only (no empty black gap).
- * Solid theme background; keys stay sharp and readable.
- */
+/** GRIMY BOARD — IME height wraps keys only so it sits flush at the bottom. */
 class GrimyBoardService : InputMethodService() {
     private var caps = false
     private var capsLock = false
@@ -72,24 +69,13 @@ class GrimyBoardService : InputMethodService() {
     private val height get() = prefs.getInt("height", 48).coerceIn(40, 58)
 
     private val accent: Int get() = when (theme) {
-        "neon" -> 0xFF00E6BE.toInt()
-        "glass" -> 0xFFBE96FF.toInt()
-        "grimy" -> 0xFFFF2D95.toInt()
-        else -> 0xFFFF3789.toInt()
+        "neon" -> 0xFF00E6BE.toInt(); "glass" -> 0xFFBE96FF.toInt(); "grimy" -> 0xFFFF2D95.toInt(); else -> 0xFFFF3789.toInt()
     }
     private val bg: Int get() = when (theme) {
-        "amoled" -> Color.BLACK
-        "neon" -> 0xFF081216.toInt()
-        "glass" -> 0xFF120F1A.toInt()
-        "grimy" -> 0xFF0A0612.toInt()
-        else -> 0xFF0D0C13.toInt()
+        "amoled" -> Color.BLACK; "neon" -> 0xFF081216.toInt(); "glass" -> 0xFF120F1A.toInt(); "grimy" -> 0xFF0A0612.toInt(); else -> 0xFF0D0C13.toInt()
     }
     private val keyBg: Int get() = when (theme) {
-        "amoled" -> 0xFF1A1A1A.toInt()
-        "neon" -> 0xFF102226.toInt()
-        "glass" -> 0xFF2A2436.toInt()
-        "grimy" -> 0xFF1A1028.toInt()
-        else -> 0xFF2A2733.toInt()
+        "amoled" -> 0xFF1A1A1A.toInt(); "neon" -> 0xFF102226.toInt(); "glass" -> 0xFF2A2436.toInt(); "grimy" -> 0xFF1A1028.toInt(); else -> 0xFF2A2733.toInt()
     }
 
     private val grimyStamps = listOf("🖤 GRIMY", "✨ MediaHub", "🎧 Now Playing", "🔥 Grimy Mode", "💜 Stay Grimy", "🚀 Level Up")
@@ -97,13 +83,9 @@ class GrimyBoardService : InputMethodService() {
     private val heartsEmoji = listOf("❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💕", "💞", "💓", "💗", "💖", "💘")
     private val moreEmoji = listOf("👍", "👏", "🙏", "💪", "🤝", "🙌", "🎉", "🎊", "📱", "💻", "🎮", "📷")
     private val longPressMap = mapOf(
-        "a" to listOf("á", "à", "â", "ä"),
-        "e" to listOf("é", "è", "ê", "ë"),
-        "i" to listOf("í", "ì", "î", "ï"),
-        "o" to listOf("ó", "ò", "ô", "ö"),
-        "u" to listOf("ú", "ù", "û", "ü"),
-        "n" to listOf("ñ"),
-        "c" to listOf("ç")
+        "a" to listOf("á", "à", "â", "ä"), "e" to listOf("é", "è", "ê", "ë"),
+        "i" to listOf("í", "ì", "î", "ï"), "o" to listOf("ó", "ò", "ô", "ö"),
+        "u" to listOf("ú", "ù", "û", "ü"), "n" to listOf("ñ"), "c" to listOf("ç")
     )
     private val swahiliHint = listOf("habari", "asante", "karibu", "sasa", "nzuri")
 
@@ -111,20 +93,19 @@ class GrimyBoardService : InputMethodService() {
         loadRecents()
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(6))
+            setPadding(dp(4), dp(4), dp(4), dp(8))
             setBackgroundColor(bg)
-            // Fill the IME window and pin the keyboard rows to its bottom edge.
-            // Some Android builds give the input view a tall frame; WRAP_CONTENT
-            // left the keys at the top with a large empty area underneath.
-            gravity = Gravity.BOTTOM
+            // WRAP_CONTENT = system IME window is only as tall as the keys (no black gap)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
         render()
         return root!!
     }
+
+    override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
@@ -135,26 +116,18 @@ class GrimyBoardService : InputMethodService() {
         dismissKeyPopup()
         root?.setBackgroundColor(bg)
         render()
-        // Animate only when the IME is shown, never during per-key redraws.
         root?.post {
             val keyboard = root ?: return@post
-            val travel = (keyboard.height * 0.10f).coerceIn(dp(28).toFloat(), dp(56).toFloat())
             keyboard.animate().cancel()
-            keyboard.translationY = travel
-            keyboard.alpha = 0.94f
-            keyboard.animate()
-                .translationY(0f)
-                .alpha(1f)
-                .setDuration(240L)
-                .setInterpolator(DecelerateInterpolator(1.7f))
-                .start()
+            keyboard.translationY = dp(16).toFloat()
+            keyboard.alpha = 0.96f
+            keyboard.animate().translationY(0f).alpha(1f).setDuration(180L)
+                .setInterpolator(DecelerateInterpolator(1.5f)).start()
         }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        dismissKeyPopup()
-        stopVoice()
-        super.onFinishInputView(finishingInput)
+        dismissKeyPopup(); stopVoice(); super.onFinishInputView(finishingInput)
     }
 
     private fun loadRecents() {
@@ -166,8 +139,7 @@ class GrimyBoardService : InputMethodService() {
 
     private fun rememberEmoji(e: String) {
         if (incognito) return
-        recentEmoji.remove(e)
-        recentEmoji.add(0, e)
+        recentEmoji.remove(e); recentEmoji.add(0, e)
         while (recentEmoji.size > 16) recentEmoji.removeAt(recentEmoji.lastIndex)
         prefs.edit().putString("recent_emoji", recentEmoji.joinToString("|")).apply()
     }
@@ -178,7 +150,6 @@ class GrimyBoardService : InputMethodService() {
         val p = root ?: return
         p.removeAllViews()
         p.setBackgroundColor(bg)
-
         suggestionsView = if (suggestionsOn && mode == 0) buildSuggestionsBar() else null
         suggestionsView?.let { p.addView(it) }
 
@@ -202,11 +173,7 @@ class GrimyBoardService : InputMethodService() {
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         when (mode) {
-            1 -> renderEmoji(content)
-            2 -> renderClipboard(content)
-            3 -> renderNumpad(content)
-            4 -> renderTextStyles(content)
-            else -> renderKeys(content)
+            1 -> renderEmoji(content); 2 -> renderClipboard(content); 3 -> renderNumpad(content); 4 -> renderTextStyles(content); else -> renderKeys(content)
         }
         when (oneHand) {
             1 -> {
@@ -231,41 +198,28 @@ class GrimyBoardService : InputMethodService() {
         val current = textStyle
         val preview = TextView(this).apply {
             text = GrimyTextStyles.apply("Hi, welcome to GRIMY BOARD!", current)
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(dp(8), dp(14), dp(8), dp(14))
-            background = glass(keyBg, accent)
+            textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(14), dp(8), dp(14)); background = glass(keyBg, accent)
         }
-        p.addView(preview, LinearLayout.LayoutParams(-1, dp(60)).apply {
-            setMargins(0, dp(6), 0, dp(8))
-        })
+        p.addView(preview, LinearLayout.LayoutParams(-1, dp(60)).apply { setMargins(0, dp(6), 0, dp(8)) })
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         GrimyTextStyles.styles.forEach { style ->
             val selected = style.id == current
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(7), dp(10), dp(7))
                 background = glass(if (selected) 0xFF392033.toInt() else keyBg, if (selected) accent else 0x33FFFFFF)
                 isClickable = true
                 setOnClickListener {
                     prefs.edit().putString("text_style", style.id).apply()
-                    mode = 0
-                    render()
+                    mode = 0; render()
                     Toast.makeText(this@GrimyBoardService, "${style.name} on", Toast.LENGTH_SHORT).show()
                 }
             }
-            row.addView(TextView(this).apply {
-                text = style.name; textSize = 12f; setTextColor(Color.WHITE)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(TextView(this).apply {
-                text = style.sample; textSize = 18f; setTextColor(accent)
-            })
-            list.addView(row, LinearLayout.LayoutParams(-1, dp(42)).apply {
-                setMargins(0, dp(2), 0, dp(2))
-            })
+            row.addView(TextView(this).apply { text = style.name; textSize = 12f; setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply { text = style.sample; textSize = 18f; setTextColor(accent) })
+            list.addView(row, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(0, dp(2), 0, dp(2)) })
         }
         scroll.addView(list)
         p.addView(scroll, LinearLayout.LayoutParams(-1, dp(200)))
@@ -274,21 +228,15 @@ class GrimyBoardService : InputMethodService() {
 
     private fun buildSuggestionsBar(): View {
         val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = glass(0xFF1A1020.toInt(), 0x44FFFFFF)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4)); background = glass(0xFF1A1020.toInt(), 0x44FFFFFF)
         }
         val suggestions = if (language == "sw" && currentWord.isEmpty()) swahiliHint.take(3)
         else GrimySuggestions.suggest(currentWord.toString(), lastWord)
         suggestions.forEach { s ->
             bar.addView(TextView(this).apply {
-                text = styleText(s)
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = glass(keyBg, accent)
+                text = styleText(s); textSize = 14f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                setPadding(dp(12), dp(8), dp(12), dp(8)); background = glass(keyBg, accent)
                 setOnClickListener { applySuggestion(s) }
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
         }
@@ -298,18 +246,13 @@ class GrimyBoardService : InputMethodService() {
     private fun applySuggestion(word: String) {
         val ic = currentInputConnection ?: return
         if (currentWord.isNotEmpty()) ic.deleteSurroundingText(currentWord.length, 0)
-        pushUndo()
-        ic.commitText(styleText(word) + " ", 1)
-        lastWord = word
-        currentWord.clear()
-        feedback()
-        render()
+        pushUndo(); ic.commitText(styleText(word) + " ", 1)
+        lastWord = word; currentWord.clear(); feedback(); render()
     }
 
     private fun renderKeys(p: LinearLayout) {
         if (numberRow) addRow(p, "1234567890", height - 4)
-        val rows = if (symbols) listOf("@#$%&-*_()", "!?:;/=\\[]", "<>~^|{}'\"")
-        else listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+        val rows = if (symbols) listOf("@#$%&-*_()", "!?:;/=\\[]", "<>~^|{}'\"") else listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
         rows.forEachIndexed { i, s ->
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER }
             if (i == 2) {
@@ -319,11 +262,8 @@ class GrimyBoardService : InputMethodService() {
                     else {
                         val now = SystemClock.uptimeMillis()
                         if (now - lastShiftTap < 350) { capsLock = !capsLock; caps = capsLock }
-                        else {
-                            if (capsLock) { capsLock = false; caps = false } else caps = !caps
-                        }
-                        lastShiftTap = now
-                        render()
+                        else { if (capsLock) { capsLock = false; caps = false } else caps = !caps }
+                        lastShiftTap = now; render()
                     }
                 }, LinearLayout.LayoutParams(dp(44), dp(height)).apply { setMargins(2, 2, 2, 2) })
             }
@@ -402,16 +342,11 @@ class GrimyBoardService : InputMethodService() {
                     val size = dp(48)
                     val bmp = GrimyCustomEmoji.bitmap(e, size)
                     val wrap = LinearLayout(this).apply {
-                        gravity = Gravity.CENTER
-                        background = glass(keyBg, 0x44FFFFFF)
-                        isClickable = true
-                        setOnClickListener {
-                            commit(e.shortcode); rememberEmoji(e.shortcode); feedback()
-                        }
+                        gravity = Gravity.CENTER; background = glass(keyBg, 0x44FFFFFF); isClickable = true
+                        setOnClickListener { commit(e.shortcode); rememberEmoji(e.shortcode); feedback() }
                     }
                     wrap.addView(ImageView(this).apply {
-                        setImageBitmap(bmp)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER
                         layoutParams = LinearLayout.LayoutParams(size, size)
                     })
                     r.addView(wrap, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(2, 2, 2, 2) })
@@ -464,22 +399,9 @@ class GrimyBoardService : InputMethodService() {
         commit(out)
         if (ch.length == 1 && ch[0].isLetter()) currentWord.append(ch)
         else if (ch == " " || ch == "." || ch == "," || ch == "!" || ch == "?") {
-            if (currentWord.isNotEmpty()) {
-                lastWord = currentWord.toString()
-                currentWord.clear()
-            }
+            if (currentWord.isNotEmpty()) { lastWord = currentWord.toString(); currentWord.clear() }
         } else currentWord.clear()
-        if (suggestionsOn) refreshSuggestions()
-    }
-
-    private fun refreshSuggestions() {
-        val panel = root ?: return
-        if (!suggestionsOn || mode != 0) return
-        val old = suggestionsView
-        if (old != null) panel.removeView(old)
-        val fresh = buildSuggestionsBar()
-        suggestionsView = fresh
-        panel.addView(fresh, 0)
+        if (suggestionsOn) render()
     }
 
     private fun pushUndo() {
@@ -500,9 +422,7 @@ class GrimyBoardService : InputMethodService() {
             val now = ic.getTextBeforeCursor(200, 0)?.toString().orEmpty()
             if (now.length >= target.length) ic.deleteSurroundingText(now.length - target.length, 0)
         } catch (_: Exception) {}
-        currentWord.clear()
-        feedback()
-        render()
+        currentWord.clear(); feedback(); render()
     }
 
     private fun startVoice() {
@@ -516,8 +436,7 @@ class GrimyBoardService : InputMethodService() {
                     override fun onResults(results: Bundle?) {
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                         if (!text.isNullOrBlank()) {
-                            pushUndo()
-                            commit(styleText(text) + " ")
+                            pushUndo(); commit(styleText(text) + " ")
                             lastWord = text.split(" ").lastOrNull().orEmpty()
                         }
                         stopVoice(); render()
@@ -538,15 +457,11 @@ class GrimyBoardService : InputMethodService() {
                 Toast.makeText(this, "Listening…", Toast.LENGTH_SHORT).show()
             }
         } catch (_: Exception) {
-            Toast.makeText(this, "Mic permission needed", Toast.LENGTH_SHORT).show()
-            stopVoice()
+            Toast.makeText(this, "Mic permission needed", Toast.LENGTH_SHORT).show(); stopVoice()
         }
     }
 
-    private fun stopVoice() {
-        try { speech?.destroy() } catch (_: Exception) {}
-        speech = null
-    }
+    private fun stopVoice() { try { speech?.destroy() } catch (_: Exception) {}; speech = null }
 
     private fun addRow(p: LinearLayout, s: String, h: Int) {
         val r = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -560,13 +475,10 @@ class GrimyBoardService : InputMethodService() {
     private fun onSpace() {
         val now = SystemClock.uptimeMillis()
         if (doubleSpacePeriod && now - lastSpaceTap < 320) {
-            pushUndo()
-            currentInputConnection?.deleteSurroundingText(1, 0)
-            currentInputConnection?.commitText(". ", 1)
-            currentWord.clear()
+            pushUndo(); currentInputConnection?.deleteSurroundingText(1, 0)
+            currentInputConnection?.commitText(". ", 1); currentWord.clear()
         } else typeChar(" ")
-        lastSpaceTap = now
-        refreshSuggestions()
+        lastSpaceTap = now; render()
     }
 
     private fun deleteOnce() {
@@ -576,27 +488,17 @@ class GrimyBoardService : InputMethodService() {
         if (selected != null && selected.isNotEmpty()) ic.commitText("", 1)
         else ic.deleteSurroundingText(1, 0)
         if (currentWord.isNotEmpty()) currentWord.deleteAt(currentWord.length - 1)
-        feedback()
-        if (suggestionsOn) refreshSuggestions()
+        feedback(); if (suggestionsOn) render()
     }
 
     private val deleteRunnable = object : Runnable {
         override fun run() {
             if (!deleteRepeating) return
-            deleteOnce()
-            handler.postDelayed(this, 55)
+            deleteOnce(); handler.postDelayed(this, 55)
         }
     }
-
-    private fun startDeleteRepeat() {
-        deleteRepeating = true
-        handler.postDelayed(deleteRunnable, 280)
-    }
-
-    private fun stopDeleteRepeat() {
-        deleteRepeating = false
-        handler.removeCallbacks(deleteRunnable)
-    }
+    private fun startDeleteRepeat() { deleteRepeating = true; handler.postDelayed(deleteRunnable, 280) }
+    private fun stopDeleteRepeat() { deleteRepeating = false; handler.removeCallbacks(deleteRunnable) }
 
     private fun readClipboard() {
         if (incognito) return
@@ -609,10 +511,7 @@ class GrimyBoardService : InputMethodService() {
         render()
     }
 
-    private fun commit(v: String) {
-        currentInputConnection?.commitText(v, 1)
-        feedback()
-    }
+    private fun commit(v: String) { currentInputConnection?.commitText(v, 1); feedback() }
 
     private fun feedback() {
         if (haptics) {
@@ -644,96 +543,57 @@ class GrimyBoardService : InputMethodService() {
                 setColor(0xFF2A2433.toInt()); cornerRadius = dp(12).toFloat(); setStroke(dp(2), accent)
             }
         }
-        keyPopup = PopupWindow(bubble, -2, -2, false).apply {
-            isOutsideTouchable = false; isFocusable = false
-        }
-        try {
-            keyPopup?.showAsDropDown(anchor, (anchor.width / 2) - dp(28), -(anchor.height + dp(56)))
-        } catch (_: Exception) {}
+        keyPopup = PopupWindow(bubble, -2, -2, false).apply { isOutsideTouchable = false; isFocusable = false }
+        try { keyPopup?.showAsDropDown(anchor, (anchor.width / 2) - dp(28), -(anchor.height + dp(56))) } catch (_: Exception) {}
     }
 
-    private fun dismissKeyPopup() {
-        try { keyPopup?.dismiss() } catch (_: Exception) {}
-        keyPopup = null
-    }
+    private fun dismissKeyPopup() { try { keyPopup?.dismiss() } catch (_: Exception) {}; keyPopup = null }
 
     private fun key(
-        t: String,
-        highlight: Boolean = false,
-        showBubble: Boolean = false,
+        t: String, highlight: Boolean = false, showBubble: Boolean = false,
         longPressAlternates: List<String> = emptyList(),
-        longPressAction: (() -> Unit)? = null,
-        longPressEnd: (() -> Unit)? = null,
+        longPressAction: (() -> Unit)? = null, longPressEnd: (() -> Unit)? = null,
         click: () -> Unit
     ): TextView = TextView(this).apply {
-        text = t
-        gravity = Gravity.CENTER
-        textSize = when {
-            t.length > 6 -> 12f
-            t.length > 2 -> 14f
-            else -> 20f
-        }
+        text = t; gravity = Gravity.CENTER
+        textSize = when { t.length > 6 -> 12f; t.length > 2 -> 14f; else -> 20f }
         setTextColor(Color.WHITE)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        background = glass(
-            if (highlight || t.equals("space", true)) accent else keyBg,
-            if (highlight) 0x66FFFFFF else 0x33FFFFFF
-        )
-        isClickable = true
-        isFocusable = true
+        background = glass(if (highlight || t.equals("space", true)) accent else keyBg, if (highlight) 0x66FFFFFF else 0x33FFFFFF)
+        isClickable = true; isFocusable = true
         isLongClickable = longPressAlternates.isNotEmpty() || longPressAction != null
-        setLayerType(View.LAYER_TYPE_HARDWARE, null)
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    v.animate().cancel()
-                    v.animate().scaleX(0.965f).scaleY(0.94f).alpha(0.88f)
-                        .setDuration(65).start()
-                    if (showBubble) showKeyPopup(v, t)
-                    longPressAction?.invoke()
-                    false
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f).alpha(1f)
-                        .setDuration(105).start()
-                    dismissKeyPopup()
-                    longPressEnd?.invoke()
-                    false
-                }
+                MotionEvent.ACTION_DOWN -> { if (showBubble) showKeyPopup(v, t); longPressAction?.invoke(); false }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dismissKeyPopup(); longPressEnd?.invoke(); false }
                 else -> false
             }
         }
         setOnClickListener {
-            dismissKeyPopup()
-            click()
+            animate().scaleX(0.94f).scaleY(0.94f).setDuration(40).withEndAction { scaleX = 1f; scaleY = 1f }.start()
+            dismissKeyPopup(); click()
         }
         if (longPressAlternates.isNotEmpty()) {
             setOnLongClickListener {
                 dismissKeyPopup()
                 val popup = PopupWindow(this@GrimyBoardService)
                 val row = LinearLayout(this@GrimyBoardService).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    orientation = LinearLayout.HORIZONTAL; setPadding(dp(6), dp(6), dp(6), dp(6))
                     background = glass(0xFF1A1820.toInt(), accent)
                 }
                 longPressAlternates.forEach { a ->
-                    row.addView(key(a, false) {
-                        typeChar(a); popup.dismiss()
-                    }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { setMargins(3, 0, 3, 0) })
+                    row.addView(key(a, false) { typeChar(a); popup.dismiss() },
+                        LinearLayout.LayoutParams(dp(40), dp(40)).apply { setMargins(3, 0, 3, 0) })
                 }
                 popup.contentView = HorizontalScrollView(this@GrimyBoardService).apply { addView(row) }
-                popup.isOutsideTouchable = true
-                popup.isFocusable = true
-                popup.showAsDropDown(this, 0, -dp(52))
-                true
+                popup.isOutsideTouchable = true; popup.isFocusable = true
+                popup.showAsDropDown(this, 0, -dp(52)); true
             }
         }
     }
 
     private fun glass(fill: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(fill)
-        cornerRadius = dp(10).toFloat()
-        setStroke(dp(1), stroke)
+        setColor(fill); cornerRadius = dp(10).toFloat(); setStroke(dp(1), stroke)
     }
 
     private fun label(t: String, s: Float, c: Int, b: Boolean) = TextView(this).apply {
