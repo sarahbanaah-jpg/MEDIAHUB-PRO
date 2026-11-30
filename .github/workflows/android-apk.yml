@@ -67,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Release signing is not configured. Run the Initialize release signing key workflow, then add MEDIAHUB_KEYSTORE_BASE64 and MEDIAHUB_KEYSTORE_PASSWORD to GitHub Actions secrets."
+            echo "::error::Release signing is not configured. Add MEDIAHUB_KEYSTORE_BASE64 and MEDIAHUB_KEYSTORE_PASSWORD in repository Settings > Secrets and variables > Actions, then rerun this workflow."
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > /tmp/mediahub-release.jks
