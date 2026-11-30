@@ -1,6 +1,5 @@
 package com.mediahub.rebuilt.auth
 
-import android.app.Activity
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -16,15 +15,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.UserProfileChangeRequest
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 import com.mediahub.rebuilt.ui.MainActivity
 
 class LoginActivity : AppCompatActivity() {
-    private val auth by lazy { FirebaseAuth.getInstance() }
     private lateinit var email: EditText
     private lateinit var password: EditText
     private lateinit var name: EditText
@@ -33,7 +26,7 @@ class LoginActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (auth.currentUser != null) { buildScreen(); enterApp(); return }
+        if (SupabaseAuth.currentSession(this) != null) { buildScreen(); enterApp(); return }
         buildScreen()
     }
 
@@ -129,35 +122,24 @@ class LoginActivity : AppCompatActivity() {
             return
         }
         setBusy(true)
-        val task = if (createMode) auth.createUserWithEmailAndPassword(mail, pass)
-            else auth.signInWithEmailAndPassword(mail, pass)
-        task.addOnCompleteListener { result ->
-            if (!result.isSuccessful) {
+        if (createMode) {
+            SupabaseAuth.signUp(this, mail, pass, name.text.toString().trim()) { result ->
                 setBusy(false)
-                status.text = result.exception?.localizedMessage ?: "Authentication failed. Please try again."
-                return@addOnCompleteListener
-            }
-            val user = result.result.user
-            if (createMode && user != null) {
-                val profile = UserProfileChangeRequest.Builder()
-                    .setDisplayName(name.text.toString().trim())
-                    .build()
-                user.updateProfile(profile).addOnCompleteListener {
-                    if (mail.equals(ADMIN_EMAIL, ignoreCase = true)) {
-                        setBusy(false)
-                        status.text = "Owner account ready. No email verification step is required."
+                result.onSuccess { created ->
+                    if (created.session != null) {
                         enterApp()
                     } else {
-                        user.sendEmailVerification().addOnCompleteListener {
-                            setBusy(false)
-                            status.text = if (it.isSuccessful) "Verification email sent." else "Account created. You can resend email verification later."
-                            enterApp()
-                        }
+                        status.text = "Account created. Check your email to confirm it, then sign in."
                     }
+                }.onFailure {
+                    status.text = it.localizedMessage ?: "Account creation failed. Please try again."
                 }
-            } else {
+            }
+        } else {
+            SupabaseAuth.signIn(this, mail, pass) { result ->
                 setBusy(false)
-                enterApp()
+                result.onSuccess { enterApp() }
+                    .onFailure { status.text = it.localizedMessage ?: "Sign-in failed. Please try again." }
             }
         }
     }
@@ -166,9 +148,10 @@ class LoginActivity : AppCompatActivity() {
         val mail = email.text.toString().trim()
         if (mail.isBlank()) { status.text = "Enter your email address first."; return }
         setBusy(true)
-        auth.sendPasswordResetEmail(mail).addOnCompleteListener {
+        SupabaseAuth.resetPassword(mail) { result ->
             setBusy(false)
-            status.text = if (it.isSuccessful) "Password reset email sent." else (it.exception?.localizedMessage ?: "Could not send reset email.")
+            status.text = if (result.isSuccess) "If an account exists for that email, a password reset message has been sent."
+                else (result.exceptionOrNull()?.localizedMessage ?: "Could not send reset email.")
         }
     }
 
@@ -177,18 +160,18 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun enterApp() {
-        val user = auth.currentUser ?: return
+        val session = SupabaseAuth.currentSession(this) ?: run {
+            status.text = "Please sign in to continue."
+            return
+        }
 
-        // Firebase Auth retains the last signed-in user on this device. When offline,
-        // let that previously authenticated user reach local media without waiting
-        // for Firestore account/ban checks that cannot complete without a network.
         if (!hasInternetConnection()) {
             getSharedPreferences("mediahub_settings", MODE_PRIVATE).edit()
                 .putBoolean("offline_mode", true)
                 .apply()
             Toast.makeText(
                 this,
-                "Offline access enabled. Local media is available; account and ban checks will refresh when you reconnect.",
+                "Offline access enabled. GRIMY BOARD remains available; account checks will refresh when you reconnect.",
                 Toast.LENGTH_LONG
             ).show()
             startActivity(Intent(this, MainActivity::class.java))
@@ -196,34 +179,25 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
-        val db = FirebaseFirestore.getInstance()
-        db.collection("user_bans").document(user.uid).get()
-            .addOnSuccessListener { ban ->
-                if (ban.exists()) {
-                    auth.signOut()
-                    if (!::status.isInitialized) buildScreen()
-                    status.text = "This account is suspended. Reason: ${ban.getString("reason").orEmpty()}"
-                    return@addOnSuccessListener
+        setBusy(true)
+        SupabaseAuth.checkAccount(this, session) { result ->
+            setBusy(false)
+            result.onSuccess { banReason ->
+                if (banReason != null) {
+                    SupabaseAuth.signOut(this)
+                    status.text = "This account is suspended. Reason: $banReason"
+                } else {
+                    getSharedPreferences("mediahub_settings", MODE_PRIVATE).edit()
+                        .putBoolean("offline_mode", false)
+                        .putBoolean("offline_guest_mode", false)
+                        .apply()
+                    startActivity(Intent(this, MainActivity::class.java))
+                    finish()
                 }
-                val account = hashMapOf<String, Any>(
-                    "uid" to user.uid,
-                    "email" to (user.email ?: ""),
-                    "displayName" to (user.displayName ?: ""),
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "lastSeen" to FieldValue.serverTimestamp()
-                )
-                db.collection("users").document(user.uid).set(account, SetOptions.merge())
-                    .addOnSuccessListener {
-                        startActivity(Intent(this, MainActivity::class.java))
-                        finish()
-                    }
-                    .addOnFailureListener { error ->
-                        status.text = "Account check could not finish: ${error.localizedMessage}"
-                    }
+            }.onFailure {
+                status.text = "Could not verify account status. Please check your connection and try again."
             }
-            .addOnFailureListener { error ->
-                status.text = "Could not verify account status. Check your internet connection: ${error.localizedMessage}"
-            }
+        }
     }
 
     private fun hasInternetConnection(): Boolean {
@@ -233,8 +207,6 @@ class LoginActivity : AppCompatActivity() {
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
-
-    companion object { private const val ADMIN_EMAIL = "leonelsquare7@gmail.com" }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }

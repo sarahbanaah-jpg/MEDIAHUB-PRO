@@ -25,10 +25,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.mediahub.rebuilt.auth.LoginActivity
+import com.mediahub.rebuilt.auth.SupabaseAuth
 import com.mediahub.rebuilt.R
 import com.mediahub.rebuilt.service.PlaybackService
 import com.mediahub.rebuilt.ui.home.HomeFragment
@@ -50,7 +48,6 @@ class MainActivity : AppCompatActivity() {
     private var dynamicIsland: DynamicIslandOverlay? = null
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var banListener: ListenerRegistration? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -71,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val offlineGuest = intent.getBooleanExtra("offline_guest", false) ||
             getSharedPreferences("mediahub_settings", MODE_PRIVATE).getBoolean("offline_guest_mode", false)
-        if (FirebaseAuth.getInstance().currentUser == null && !offlineGuest) {
+        if (SupabaseAuth.currentSession(this) == null && !offlineGuest) {
             startActivity(Intent(this, LoginActivity::class.java))
             finish()
             return
@@ -81,17 +78,6 @@ class MainActivity : AppCompatActivity() {
         window.navigationBarColor = 0x00000000
 
         setContentView(R.layout.activity_main)
-
-        FirebaseAuth.getInstance().currentUser?.let { signedIn ->
-            val publicName = signedIn.displayName?.takeIf { it.isNotBlank() }
-                ?: signedIn.email?.substringBefore("@") ?: "MediaHub user"
-            FirebaseFirestore.getInstance().collection("public_profiles").document(signedIn.uid)
-                .set(mapOf(
-                    "uid" to signedIn.uid,
-                    "displayName" to publicName.take(80),
-                    "lastSeen" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-                ), com.google.firebase.firestore.SetOptions.merge())
-        }
 
         contentContainer = findViewById(R.id.contentContainer)
         bottomNav = findViewById(R.id.bottomNav)
@@ -140,18 +126,20 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         connectPlayer()
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user != null) {
-            banListener = FirebaseFirestore.getInstance().collection("user_bans").document(user.uid)
-                .addSnapshotListener { snapshot, _ ->
-                    if (snapshot?.exists() == true && !isFinishing) {
-                        FirebaseAuth.getInstance().signOut()
-                        startActivity(Intent(this, LoginActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        })
-                        finish()
-                    }
+        val session = SupabaseAuth.currentSession(this)
+        if (session != null) {
+            SupabaseAuth.checkAccount(this, session) { result ->
+                val reason = result.getOrNull()
+                if (reason != null && !isFinishing) {
+                    SupabaseAuth.signOut(this)
+                    startActivity(Intent(this, LoginActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    })
+                    finish()
                 }
+                // A transient network error does not sign the user out; the encrypted
+                // local session remains available for the keyboard's offline use.
+            }
         }
     }
 
@@ -172,8 +160,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        banListener?.remove()
-        banListener = null
         dynamicIsland?.stop()
         controller?.removeListener(playerListener)
         controller = null
