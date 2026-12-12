@@ -21,6 +21,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.mediahub.rebuilt.BuildConfig
+import com.mediahub.rebuilt.assistant.GrimiAiActivity
 import com.mediahub.rebuilt.keyboard.GrimyBoardSettingsActivity
 import com.mediahub.rebuilt.updates.UpdateChecker
 
@@ -64,6 +65,14 @@ class HomeFragment : Fragment() {
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(28))
+        })
+
+        root.addView(actionCard(
+            "✦",
+            "GRIMI AI",
+            "Chat with your AI assistant, continue conversations, and export your chat"
+        ) {
+            startActivity(Intent(requireContext(), GrimiAiActivity::class.java))
         })
 
         root.addView(actionCard(
