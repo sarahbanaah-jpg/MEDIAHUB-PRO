@@ -41,6 +41,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".assistant.GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.MediaHubPro" />
         <activity android:name=".ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".developer.CarterCommandCenterActivity" android:exported="false" android:theme="@style/Theme.MediaHubPro" />
 
