@@ -119,54 +119,13 @@ class DeviceCenterActivity : Activity() {
             "Microphone-dependent features" to if (pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)) "Hardware available" else "Limited · no microphone detected"
         ))
 
-        section(root, "GLOBAL DEVICE DIRECTORY")
+        section(root, "DEVICE COMMUNITY")
         root.addView(TextView(this).apply {
-            text = "See MediaHub Pro installations registered by other users. Sharing is optional. Only your manufacturer, model, Android version, app version and primary CPU ABI are published. No serial number, IMEI, location, RAM, storage or account name is shared."
+            text = "The installation directory is private and is available only to the verified app owner. This screen shows only information about this device."
             setTextColor(muted)
             textSize = 12f
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(dp(2), 0, dp(2), dp(12))
-        })
-        directoryStatus = TextView(this).apply {
-            text = "Loading the shared device directory…"
-            setTextColor(white)
-            textSize = 13f
-            setPadding(dp(2), dp(8), dp(2), dp(10))
-        }
-        root.addView(directoryStatus)
-        root.addView(directoryButton("SHARE THIS DEVICE") {
-            AlertDialog.Builder(this)
-                .setTitle("Share this device?")
-                .setMessage("Your manufacturer, model, Android version, MediaHub Pro version and primary CPU ABI will be visible to other MediaHub Pro users in the global directory. No unique hardware ID or location is uploaded.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Share device") { _, _ -> registerDevice() }
-                .show()
-        })
-        root.addView(directoryButton("REMOVE MY DEVICE FROM DIRECTORY") { removeDevice() })
-        directoryList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(directoryList)
-        loadDirectory()
-        root.addView(TextView(this).apply {
-            text = "Compatibility can vary by Android version, manufacturer firmware, permissions and hardware. Optional hardware is reported as available or unavailable; no unique device ID, serial number, IMEI or account identity is collected."
-            setTextColor(muted)
-            textSize = 12f
-            setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(4), dp(14), dp(4), dp(8))
-        })
-        root.addView(TextView(this).apply {
-            text = "CLOSE"
-            gravity = Gravity.CENTER
-            setTextColor(white)
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = GradientDrawable().apply {
-                setColor(0xFF24132E.toInt())
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), 0x55FF2D95)
-            }
-            setOnClickListener { finish() }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         })
         setContentView(scroll)
     }
