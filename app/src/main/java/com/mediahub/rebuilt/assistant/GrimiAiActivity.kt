@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.mediahub.rebuilt.auth.SupabaseAuth
 import org.json.JSONArray
@@ -48,6 +49,7 @@ class GrimiAiActivity : AppCompatActivity() {
         status = label("Private chat · Saved on this device", 0xFFB8AAB1.toInt(), 12f)
         header.addView(status)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+        actions.addView(actionText("SEARCH") { searchChat() })
         actions.addView(actionText("EXPORT") { exportChat() })
         actions.addView(actionText("CLEAR") { clearChat() })
         header.addView(actions)
@@ -182,6 +184,44 @@ class GrimiAiActivity : AppCompatActivity() {
         getSharedPreferences("grimi_ai", MODE_PRIVATE).edit().remove(historyKey).apply()
         addBubble("assistant", "Chat cleared. What would you like to work on?")
         status.text = "Private chat · Saved on this device"
+    }
+
+
+    private fun searchChat() {
+        if (messages.isEmpty()) return
+        val query = EditText(this).apply {
+            hint = "Search this conversation"
+            setSingleLine(true)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Search conversation")
+            .setView(query)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Search") { _, _ ->
+                val term = query.text?.toString()?.trim().orEmpty()
+                if (term.isBlank()) return@setPositiveButton
+                val matches = messages.mapIndexedNotNull { index, entry ->
+                    if (entry.second.contains(term, ignoreCase = true)) index else null
+                }
+                if (matches.isEmpty()) {
+                    Toast.makeText(this, "No matching messages found.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val labels = matches.map { index ->
+                        val (role, content) = messages[index]
+                        (if (role == "user") "You: " else "GRIMI AI: ") + content.replace("\\n", " ").take(110)
+                    }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("${matches.size} matching message(s)")
+                        .setItems(labels) { dialog, which ->
+                            val target = transcript.getChildAt(matches[which])
+                            scroll.post { scroll.smoothScrollTo(0, target.top) }
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton("Close", null)
+                        .show()
+                }
+            }.show()
     }
 
     private fun exportChat() {
