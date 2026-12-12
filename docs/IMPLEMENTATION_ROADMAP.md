@@ -10,14 +10,29 @@ Working branch: `implementation/phase-1-foundation`.
 - Do not merge or publish until CI passes and the release APK signature is verified.
 
 ## Phase sequence
-1. **AI Intelligence 2.0** — repair the existing AI entry point and ANR/crash path; use authenticated server-side AI proxy, bounded inputs, per-user quotas, conversation history, safe error states, and explicit loading/cancel behavior. Never embed provider secrets in the APK.
+
+### Phase 1 — AI Intelligence 2.0 (in progress)
+- [x] Add authenticated GRIMI AI chat UI and Supabase session refresh before requests.
+- [x] Add local conversation persistence, clear-chat, and text export.
+- [x] Require JWT verification at the GRIMI AI Edge Function and validate the caller with Supabase Auth.
+- [x] Add per-user daily quota enforcement while retaining device and global caps.
+- [ ] Add searchable multiple conversation threads, image/document understanding, and automated Android tests.
+
+3. **Natural Voice Mode** — repair the existing AI entry point and ANR/crash path; use authenticated server-side AI proxy, bounded inputs, per-user quotas, conversation history, safe error states, and explicit loading/cancel behavior. Never embed provider secrets in the APK.
 2. **Natural Voice Mode** — add speech input/output, selectable natural voices, interruption/cancel, lifecycle-safe audio focus, and permission handling.
-3. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
-4. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
-5. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
-6. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
-7. **Private Admin Command Center** — server-enforced owner authorization, private installation directory, user moderation, usage analytics, announcements, and immutable audit records.
-8. **Security & Privacy** — RLS/Firestore rules audit, session revocation, data retention/deletion, permissions review, and secret hygiene.
+4. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
+5. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
+6. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
+7. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
+8. **Private Admin Command Center** — server-enforced owner authorization, private installation directory, user moderation, usage analytics, announcements, and immutable audit records.
+9. **Security & Privacy** — RLS/Firestore rules audit, session revocation, data retention/deletion, permissions review, and secret hygiene.
+
+## Device directory privacy work completed on implementation branch
+- Supabase device-community Edge Function now requires a verified Supabase JWT.
+- Owner list/delete actions require the verified owner email; the hard-coded owner password hash was removed.
+- Device registration is opt-in, associates the installation with the authenticated user, and is visible only to the owner.
+- Users can remove their own installation record.
+- Legacy Firestore device-directory reads and writes are denied; public Device Center no longer displays the directory.
 
 ## Verified baseline risks to resolve before feature rollout
 - Latest main release workflow failed at release-keystore restoration before APK build/signature verification.
