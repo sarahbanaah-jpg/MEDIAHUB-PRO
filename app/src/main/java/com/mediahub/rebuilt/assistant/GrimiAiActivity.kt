@@ -99,7 +99,7 @@ class GrimiAiActivity : AppCompatActivity() {
         addBubble("user", prompt)
         setBusy(true)
         val payload = JSONArray()
-        messages.takeLast(10).forEach { (role, content) ->
+        messages.takeLast(11).dropLast(1).takeLast(10).forEach { (role, content) ->
             payload.put(JSONObject().put("role", role).put("content", content))
         }
         payload.put(JSONObject().put("role", "user").put("content", prompt))
