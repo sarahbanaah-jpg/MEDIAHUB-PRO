@@ -215,4 +215,20 @@ object SupabaseAuth {
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
+
+    /** Authenticated GRIMI AI call. The provider secret stays on the server. */
+    fun askGrimiAi(context: Context, messages: JSONArray, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in to use GRIMI AI.")
+            val fresh = refreshIfNeeded(context, session)
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val installationId = prefs.getString("installation_id", null) ?: java.util.UUID.randomUUID().toString().also {
+                prefs.edit().putString("installation_id", it).apply()
+            }
+            val payload = JSONObject().put("device_id", installationId).put("messages", messages)
+            request("POST", "/functions/v1/grimi-ai", payload, fresh.accessToken) as? JSONObject
+                ?: throw IOException("Invalid GRIMI AI response.")
+        }
+    }
+
 }
