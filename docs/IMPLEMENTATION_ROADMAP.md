@@ -26,11 +26,10 @@ Working branch: `implementation/phase-1-foundation`.
 - [x] Add installed voice selection and transient audio-focus handling.
 - [ ] Verify natural voice quality and speech recognition on physical Android devices.
 
-3. **AI Tools**
-4. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
-5. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
-6. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
-7. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
+3. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
+4. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
+5. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
+6. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
 7. **Private Admin Command Center** — server-enforced owner authorization, private installation directory, user moderation, usage analytics, announcements, and immutable audit records.
 8. **Security & Privacy** — RLS/Firestore rules audit, session revocation, data retention/deletion, permissions review, and secret hygiene.
 
