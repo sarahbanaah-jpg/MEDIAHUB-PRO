@@ -1,6 +1,21 @@
 package com.mediahub.rebuilt.assistant
 
 import android.graphics.Typeface
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import java.util.Locale
+import java.util.UUID
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -25,6 +40,30 @@ class GrimiAiActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private val messages = mutableListOf<Pair<String, String>>()
     private var busy = false
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var focusRequest: AudioFocusRequest? = null
+    private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            runOnUiThread { stopSpeaking() }
+        }
+    }
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchSpeechRecognition()
+        else Toast.makeText(this, "Microphone permission is needed for voice input.", Toast.LENGTH_LONG).show()
+    }
+    private val speechRecognition = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) {
+                composer.setText(spoken)
+                composer.setSelection(spoken.length)
+            }
+        }
+    }
+
     private val historyKey by lazy { "grimi_ai_history_" + (SupabaseAuth.currentSession(this)?.userId ?: "guest") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +71,7 @@ class GrimiAiActivity : AppCompatActivity() {
         window.statusBarColor = 0xFF080607.toInt()
         window.navigationBarColor = 0xFF080607.toInt()
         buildUi()
+        initialiseTextToSpeech()
         restoreHistory()
         if (messages.isEmpty()) addBubble("assistant",
             "Hi, I'm GRIMI AI. Ask me a question and I'll help you work through it. I can explain, draft, plan and write code. I can't access your phone or browse the live web from this chat.")
@@ -49,10 +89,16 @@ class GrimiAiActivity : AppCompatActivity() {
         status = label("Private chat · Saved on this device", 0xFFB8AAB1.toInt(), 12f)
         header.addView(status)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-        actions.addView(actionText("SEARCH") { searchChat() })
-        actions.addView(actionText("EXPORT") { exportChat() })
-        actions.addView(actionText("CLEAR") { clearChat() })
+        actions.addView(actionText("MIC") { startVoiceInput() })
+        actions.addView(actionText("VOICE") { chooseVoice() })
+        actions.addView(actionText("SPEAK") { speakLatest() })
+        actions.addView(actionText("STOP") { stopSpeaking() })
         header.addView(actions)
+        val chatActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+        chatActions.addView(actionText("SEARCH") { searchChat() })
+        chatActions.addView(actionText("EXPORT") { exportChat() })
+        chatActions.addView(actionText("CLEAR") { clearChat() })
+        header.addView(chatActions)
         page.addView(header)
 
         scroll = ScrollView(this)
@@ -90,6 +136,124 @@ class GrimiAiActivity : AppCompatActivity() {
         inputRow.addView(send)
         page.addView(inputRow)
         setContentView(page)
+    }
+
+
+    private fun initialiseTextToSpeech() {
+        tts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                tts?.setLanguage(Locale.getDefault())
+                tts?.setSpeechRate(0.96f)
+                tts?.setPitch(1.0f)
+                val saved = getSharedPreferences("grimi_ai", MODE_PRIVATE).getString("voice_name", null)
+                val selected = tts?.voices?.firstOrNull { it.name == saved }
+                if (selected != null) tts?.voice = selected
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String) {}
+                    override fun onDone(utteranceId: String) { runOnUiThread { abandonSpeechFocus() } }
+                    override fun onError(utteranceId: String) { runOnUiThread { abandonSpeechFocus() } }
+                })
+            } else {
+                ttsReady = false
+            }
+        }
+    }
+
+    private fun startVoiceInput() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else launchSpeechRecognition()
+    }
+
+    private fun launchSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Speech recognition is not available on this device.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message to GRIMI AI")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        runCatching { speechRecognition.launch(intent) }
+            .onFailure { Toast.makeText(this, "Could not start speech recognition.", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun chooseVoice() {
+        if (!ttsReady) {
+            Toast.makeText(this, "The device speech engine is still starting.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val all = tts?.voices?.sortedBy { it.name }.orEmpty()
+        if (all.isEmpty()) {
+            Toast.makeText(this, "No additional voices are installed. Check your Android Text-to-Speech settings.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = all.map { "${it.name} · ${it.locale.displayName}" }.toTypedArray()
+        val selectedName = tts?.voice?.name
+        val selectedIndex = all.indexOfFirst { it.name == selectedName }
+        AlertDialog.Builder(this)
+            .setTitle("Choose installed voice")
+            .setMessage("Voice quality and available voices depend on your Android speech engine and downloaded language packs.")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                stopSpeaking()
+                tts?.voice = all[which]
+                getSharedPreferences("grimi_ai", MODE_PRIVATE).edit().putString("voice_name", all[which].name).apply()
+                Toast.makeText(this, "Voice selected: ${all[which].name}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun requestSpeechFocus(): Boolean {
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .setAcceptsDelayedFocusGain(false)
+            .build()
+        focusRequest = request
+        return audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private fun speakLatest() {
+        if (!ttsReady || tts == null) {
+            Toast.makeText(this, "The device speech engine is not ready yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val latest = messages.lastOrNull { it.first == "assistant" }?.second
+        if (latest.isNullOrBlank()) {
+            Toast.makeText(this, "There is no GRIMI AI response to read yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stopSpeaking()
+        if (!requestSpeechFocus()) {
+            Toast.makeText(this, "Audio focus is unavailable. Try again shortly.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        tts?.speak(latest, TextToSpeech.QUEUE_FLUSH, Bundle(), "grimi-${UUID.randomUUID()}")
+    }
+
+    private fun stopSpeaking() {
+        tts?.stop()
+        abandonSpeechFocus()
+    }
+
+    private fun abandonSpeechFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        focusRequest = null
     }
 
     private fun sendMessage() {
@@ -264,4 +428,11 @@ class GrimiAiActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        stopSpeaking()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
 }
