@@ -116,7 +116,8 @@ service cloud.firestore {
     }
 
     match /device_directory/{installationId} {
-      allow read: if true;
+      // Installation inventory is private to the owner/admin account.
+      allow read: if isOwnerAdmin();
       allow create, update: if signedIn() && request.auth.uid == installationId
         && request.resource.data.keys().hasOnly(['manufacturer', 'model', 'androidVersion', 'sdkInt', 'appVersion', 'appVersionCode', 'primaryAbi', 'lastSeen'])
         && request.resource.data.manufacturer is string
