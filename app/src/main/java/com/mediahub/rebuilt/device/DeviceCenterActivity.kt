@@ -19,6 +19,7 @@ import com.mediahub.rebuilt.auth.SupabaseAuth
 import java.util.Locale
 
 class DeviceCenterActivity : Activity() {
+    private lateinit var directoryStatus: TextView
     private val white = 0xFFFFFFFF.toInt()
     private val muted = 0xFFB8ADC9.toInt()
     private val accent = 0xFFFF2D95.toInt()
