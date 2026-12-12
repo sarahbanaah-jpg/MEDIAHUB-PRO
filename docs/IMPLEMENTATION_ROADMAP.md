@@ -16,7 +16,8 @@ Working branch: `implementation/phase-1-foundation`.
 - [x] Add local conversation persistence, clear-chat, and text export.
 - [x] Require JWT verification at the GRIMI AI Edge Function and validate the caller with Supabase Auth.
 - [x] Add per-user daily quota enforcement while retaining device and global caps.
-- [ ] Add searchable multiple conversation threads, image/document understanding, and automated Android tests.
+- [x] Add message search to the saved conversation.
+- [ ] Add multiple conversation threads, image/document understanding, and automated Android tests.
 
 2. **Natural Voice Mode** — add speech input/output, selectable natural voices, interruption/cancel, lifecycle-safe audio focus, and permission handling.
 3. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
