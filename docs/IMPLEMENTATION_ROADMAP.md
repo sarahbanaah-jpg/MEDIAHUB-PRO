@@ -11,19 +11,26 @@ Working branch: `implementation/phase-1-foundation`.
 
 ## Phase sequence
 
-### Phase 1 — AI Intelligence 2.0 (in progress)
+### Phase 1 — AI Intelligence 2.0 (implementation complete; device validation pending)
 - [x] Add authenticated GRIMI AI chat UI and Supabase session refresh before requests.
 - [x] Add local conversation persistence, clear-chat, and text export.
 - [x] Require JWT verification at the GRIMI AI Edge Function and validate the caller with Supabase Auth.
 - [x] Add per-user daily quota enforcement while retaining device and global caps.
 - [x] Add message search to the saved conversation.
+- [x] Android debug compilation and unit tests passed on the implementation branch.
 - [ ] Add multiple conversation threads, image/document understanding, and automated Android tests.
 
-2. **Natural Voice Mode** — add speech input/output, selectable natural voices, interruption/cancel, lifecycle-safe audio focus, and permission handling.
-3. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
-4. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
-5. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
-6. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
+### Phase 2 — Natural Voice Mode (in progress)
+- [x] Add microphone speech-to-text input with runtime permission handling.
+- [x] Add speak-latest and stop controls using Android Text-to-Speech.
+- [x] Add installed voice selection and transient audio-focus handling.
+- [ ] Verify natural voice quality and speech recognition on physical Android devices.
+
+3. **AI Tools**
+4. **AI Tools** — document/image input, writing, coding, and research workflows with explicit file consent and upload disclosure.
+5. **User Profiles** — profile preferences, usage summaries, chat history/search/export, and account deletion controls.
+6. **Smart Notifications** — opt-in product announcements and feature alerts; keep security/update notices separate and preserve the updater's existing behavior.
+7. **Community** — feedback and feature requests with abuse controls and privacy-safe public profile fields.
 7. **Private Admin Command Center** — server-enforced owner authorization, private installation directory, user moderation, usage analytics, announcements, and immutable audit records.
 8. **Security & Privacy** — RLS/Firestore rules audit, session revocation, data retention/deletion, permissions review, and secret hygiene.
 
