@@ -215,4 +215,81 @@ object SupabaseAuth {
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
+
+    /** Authenticated GRIMI AI call. The provider secret stays on the server. */
+    fun askGrimiAi(context: Context, messages: JSONArray, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in to use GRIMI AI.")
+            val fresh = refreshIfNeeded(context, session)
+            val payload = JSONObject().put("device_id", installationId(context)).put("messages", messages)
+            request("POST", "/functions/v1/grimi-ai", payload, fresh.accessToken) as? JSONObject
+                ?: throw IOException("Invalid GRIMI AI response.")
+        }
+    }
+
+
+    /** Owner-only device directory request; authorization is enforced by the Edge Function. */
+    fun loadPrivateDeviceDirectory(context: Context, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            request("POST", "/functions/v1/grimy-device-community",
+                JSONObject().put("action", "admin_list"), fresh.accessToken) as? JSONObject
+                ?: throw IOException("Invalid device directory response.")
+        }
+    }
+
+    /** Deletes one installation only after the Edge Function verifies the owner JWT. */
+    fun deletePrivateDevice(context: Context, installationId: String, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            request("POST", "/functions/v1/grimy-device-community",
+                JSONObject().put("action", "admin_delete").put("installation_id", installationId),
+                fresh.accessToken) as? JSONObject ?: throw IOException("Invalid device directory response.")
+        }
+    }
+
+
+    private fun installationId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString("installation_id", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("installation_id", it).apply()
+        }
+    }
+
+    /** Opt-in installation registration. Device metadata is visible only to the verified owner. */
+    fun registerPrivateDevice(
+        context: Context, manufacturer: String, model: String, androidVersion: String,
+        sdkInt: Int, appVersion: String, appVersionCode: Int, primaryAbi: String,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            val payload = JSONObject()
+                .put("action", "register")
+                .put("installation_id", installationId(context))
+                .put("manufacturer", manufacturer)
+                .put("model", model)
+                .put("android_version", androidVersion)
+                .put("sdk_int", sdkInt)
+                .put("app_version", appVersion)
+                .put("app_version_code", appVersionCode)
+                .put("primary_abi", primaryAbi)
+            request("POST", "/functions/v1/grimy-device-community", payload, fresh.accessToken) as? JSONObject
+                ?: throw IOException("Invalid device registration response.")
+        }
+    }
+
+    fun unregisterPrivateDevice(context: Context, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            request("POST", "/functions/v1/grimy-device-community",
+                JSONObject().put("action", "unregister").put("installation_id", installationId(context)),
+                fresh.accessToken) as? JSONObject ?: throw IOException("Invalid device removal response.")
+        }
+    }
+
 }

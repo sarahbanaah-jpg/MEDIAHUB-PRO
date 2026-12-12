@@ -115,19 +115,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Device inventory has moved to the authenticated Supabase Edge Function.
+    // Deny all Firestore access so the legacy public/client path cannot expose records.
     match /device_directory/{installationId} {
-      allow read: if true;
-      allow create, update: if signedIn() && request.auth.uid == installationId
-        && request.resource.data.keys().hasOnly(['manufacturer', 'model', 'androidVersion', 'sdkInt', 'appVersion', 'appVersionCode', 'primaryAbi', 'lastSeen'])
-        && request.resource.data.manufacturer is string
-        && request.resource.data.model is string
-        && request.resource.data.androidVersion is string
-        && request.resource.data.sdkInt is int
-        && request.resource.data.appVersion is string
-        && request.resource.data.appVersionCode is int
-        && request.resource.data.primaryAbi is string
-        && request.resource.data.lastSeen == request.time;
-      allow delete: if (signedIn() && request.auth.uid == installationId) || isOwnerAdmin();
+      allow read, write: if false;
     }
 
     match /announcements/{announcementId} {

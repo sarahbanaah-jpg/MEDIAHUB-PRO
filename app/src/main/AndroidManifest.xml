@@ -34,6 +34,7 @@
         android:hardwareAccelerated="true">
 
         <activity android:name=".camera.CameraActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/Theme.MediaHubPro" />
+        <activity android:name=".admin.PrivateDeviceAdminActivity" android:exported="false" android:theme="@style/Theme.MediaHubPro" />
         <activity android:name=".admin.AdminActivity" android:exported="false" android:theme="@style/Theme.MediaHubPro" />
         <activity android:name=".auth.LoginActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.MediaHubPro">
             <intent-filter>
@@ -41,6 +42,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".assistant.GrimiAiActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.MediaHubPro" />
         <activity android:name=".ui.MainActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".developer.CarterCommandCenterActivity" android:exported="false" android:theme="@style/Theme.MediaHubPro" />
 
@@ -111,5 +113,7 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 </manifest>
