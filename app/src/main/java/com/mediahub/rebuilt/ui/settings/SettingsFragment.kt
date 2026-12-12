@@ -18,8 +18,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
-import com.google.firebase.auth.FirebaseAuth
 import androidx.lifecycle.lifecycleScope
+import com.mediahub.rebuilt.auth.SupabaseAuth
 import com.mediahub.rebuilt.BuildConfig
 import com.mediahub.rebuilt.diagnostics.Diagnostics
 import com.mediahub.rebuilt.media.MediaLibraryTools
@@ -375,10 +375,10 @@ class SettingsFragment : Fragment() {
                 }.show()
         })
 
-        if (FirebaseAuth.getInstance().currentUser?.email?.equals("leonelsquare7@gmail.com", ignoreCase = true) == true) {
+        if (SupabaseAuth.currentSession(requireContext())?.email?.equals("leonelsquare7@gmail.com", ignoreCase = true) == true) {
             section(root, "OWNER ADMIN")
             root.addView(action("Open Admin Control Center") {
-                startActivity(Intent(requireContext(), com.mediahub.rebuilt.admin.AdminActivity::class.java))
+                startActivity(Intent(requireContext(), com.mediahub.rebuilt.admin.PrivateDeviceAdminActivity::class.java))
             })
             root.addView(TextView(requireContext()).apply {
                 text = "OWNER / SUPER ADMIN"
@@ -396,7 +396,7 @@ class SettingsFragment : Fragment() {
                 .setMessage("You will need to sign in again to use MediaHub Pro.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Sign out") { _, _ ->
-                    FirebaseAuth.getInstance().signOut()
+                    SupabaseAuth.signOut(requireContext())
                     startActivity(Intent(requireContext(), com.mediahub.rebuilt.auth.LoginActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     })
