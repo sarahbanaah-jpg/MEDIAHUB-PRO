@@ -32,3 +32,12 @@ Supabase project: `grdiscsxmmhlyoaxjnko`
 - This audit did not deploy Edge Functions, alter Supabase production data, modify the updater, modify GRIMY BOARD, merge the branch, or publish an APK.
 - The device-directory Firestore rule fix is staged on the implementation branch only. It requires Firestore Rules Emulator tests before merge.
 - The phased feature implementation is not complete. No feature should be described as shipped until code, backend authorization, CI, installation smoke tests, and signing verification pass.
+
+
+## Remediation status at 2026-12-12 (implementation branch)
+- GRIMI AI Edge Function is now deployed with gateway JWT verification enabled, explicit Supabase user validation, and an additional per-user daily quota. The original per-device and shared daily caps remain.
+- The device-community Edge Function is now deployed with gateway JWT verification enabled. Owner list/delete actions require the verified owner email; the embedded owner password hash was removed. User registration is opt-in and tied to the authenticated Supabase user; users may unregister their own installation.
+- The device directory schema now associates each opted-in installation with its Supabase user ID. Legacy Firestore device-directory reads and writes are denied.
+- Android now has a GRIMI AI chat activity with local conversation persistence, clear, and export, plus an opt-in private device registration UI and a Supabase owner-only device directory screen.
+- These changes are on the open implementation PR only. They have not been merged or published. Android CI has not yet passed, and device/API smoke tests remain outstanding.
+- Leaked-password protection is still disabled and requires enabling in Supabase Auth settings.
