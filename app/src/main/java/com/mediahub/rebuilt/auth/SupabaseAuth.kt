@@ -231,4 +231,27 @@ object SupabaseAuth {
         }
     }
 
+
+    /** Owner-only device directory request; authorization is enforced by the Edge Function. */
+    fun loadPrivateDeviceDirectory(context: Context, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            request("POST", "/functions/v1/grimy-device-community",
+                JSONObject().put("action", "admin_list"), fresh.accessToken) as? JSONObject
+                ?: throw IOException("Invalid device directory response.")
+        }
+    }
+
+    /** Deletes one installation only after the Edge Function verifies the owner JWT. */
+    fun deletePrivateDevice(context: Context, installationId: String, callback: (Result<JSONObject>) -> Unit) {
+        runAsync(callback) {
+            val session = currentSession(context) ?: throw IOException("Sign in first.")
+            val fresh = refreshIfNeeded(context, session)
+            request("POST", "/functions/v1/grimy-device-community",
+                JSONObject().put("action", "admin_delete").put("installation_id", installationId),
+                fresh.accessToken) as? JSONObject ?: throw IOException("Invalid device directory response.")
+        }
+    }
+
 }
